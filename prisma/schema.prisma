@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Agent {
+  id          String   @id @default(cuid())
+  name        String
+  framework   String   // langchain, crewai, autogen, custom
+  description String?
+  endpoint    String?  // Agent API endpoint URL
+  apiKey      String?  // Encrypted API key for the agent
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  evaluations Evaluation[]
+  costRecords CostRecord[]
+}
+
+model EvalSuite {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  testCases   String   // JSON array of test cases
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  evaluations Evaluation[]
+}
+
+model Evaluation {
+  id          String   @id @default(cuid())
+  status      String   @default("pending") // pending, running, completed, failed
+  score       Float?   // 0-100 quality score
+  totalTests  Int      @default(0)
+  passedTests Int      @default(0)
+  failedTests Int      @default(0)
+  duration    Int?     // milliseconds
+  results     String?  // JSON detailed results
+  triggeredBy String   @default("manual") // manual, ci, webhook, scheduled
+  commitSha   String?  // Git commit SHA for CI/CD runs
+  branch      String?  // Git branch name
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agentId     String
+  agent       Agent     @relation(fields: [agentId], references: [id])
+  evalSuiteId String
+  evalSuite   EvalSuite @relation(fields: [evalSuiteId], references: [id])
+}
+
+model CostRecord {
+  id            String   @id @default(cuid())
+  inputTokens   Int
+  outputTokens  Int
+  totalTokens   Int
+  cost          Float    // USD
+  model         String   // gpt-4, claude-3, etc.
+  operation     String   // evaluation, inference, test
+  createdAt     DateTime @default(now())
+
+  agentId       String
+  agent         Agent    @relation(fields: [agentId], references: [id])
+}
+
+model BudgetAlert {
+  id          String   @id @default(cuid())
+  name        String
+  threshold   Float    // USD amount
+  period      String   // daily, weekly, monthly
+  isActive    Boolean  @default(true)
+  lastTriggered DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
